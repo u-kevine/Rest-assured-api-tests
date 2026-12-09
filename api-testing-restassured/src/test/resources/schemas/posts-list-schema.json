@@ -1,18 +1,31 @@
 {
   "$schema": "http://json-schema.org/draft-04/schema#",
   "title": "List of posts",
-  "description": "The expected shape of a LIST of posts returned by the API",
+  "description": "The expected shape of a LIST of posts",
   "type": "array",
   "minItems": 1,
   "items": {
     "type": "object",
     "properties": {
-      "userId": { "type": "integer" },
-      "id":     { "type": "integer" },
-      "title":  { "type": "string" },
-      "body":   { "type": "string" }
+      "userId": {
+        "type": "integer"
+      },
+      "id": {
+        "type": "integer"
+      },
+      "title": {
+        "type": "string"
+      },
+      "body": {
+        "type": "string"
+      }
     },
-    "required": ["userId", "id", "title", "body"],
+    "required": [
+      "userId",
+      "id",
+      "title",
+      "body"
+    ],
     "additionalProperties": false
   }
 }
