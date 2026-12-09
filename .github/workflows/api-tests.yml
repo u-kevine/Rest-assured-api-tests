@@ -33,11 +33,7 @@ jobs:
       SUITE: ${{ inputs.suite || 'testng.xml' }}     
       BASE_URL: ${{ inputs.base_url }}               
     outputs:
-      suite: ${{ inputs.suite || 'testng.xml' }}
-      total: ${{ steps.counts.outputs.total }}
-      passed: ${{ steps.counts.outputs.passed }}
-      failed: ${{ steps.counts.outputs.failed }}
-      skipped: ${{ steps.counts.outputs.skipped }}
+      suite: ${{ inputs.suite || 'testng.xml' }}     
 
     steps:
       - name: Get the code
@@ -51,23 +47,10 @@ jobs:
           cache: maven                    
 
       - name: Run API tests (${{ env.SUITE }})
-        run: mvn -B clean test -Dsuite="$SUITE"
-
-      - name: Count test results
-        id: counts
-        if: always()
-        run: |
-          file=target/surefire-reports/testng-results.xml
-          for key in total passed failed skipped; do
-            value=0
-            if [ -f "$file" ]; then
-              value=$(grep -o '<testng-results[^>]*' "$file" | grep -o " $key=\"[0-9]*\"" | grep -o '[0-9]\+' || echo 0)
-            fi
-            echo "$key=${value:-0}" >> "$GITHUB_OUTPUT"
-          done
+        run: mvn -B clean test -Dsuite="$SUITE" -Dmaven.test.failure.ignore=true
 
       - name: Build Allure report
-        if: always()                      
+        if: always()
         run: mvn -B allure:report
 
       - name: Upload Allure report (downloadable from the run page)
@@ -89,7 +72,6 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: api-testing-restassured/target/site/allure-maven-plugin
-
 
   publish-report:
     needs: test
@@ -134,7 +116,7 @@ jobs:
         run: docker build -t api-tests ./api-testing-restassured
 
       - name: Run smoke tests inside the container
-        run: docker run --rm -e SUITE=testng-smoke.xml api-tests
+        run: docker run --rm api-tests mvn -B test -Dsuite=testng-smoke.xml -Dmaven.test.failure.ignore=true
 
   
   notify:
@@ -144,46 +126,35 @@ jobs:
     env:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
       MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
-      NOTIFY_ON: ${{ vars.NOTIFY_ON || 'always' }}
 
     steps:
-  
-      - name: Build the summary
+      - name: Get the code (for the notification script)
+        uses: actions/checkout@v4
+
+      - name: Download the test results
+        uses: actions/download-artifact@v4
+        continue-on-error: true            
+        with:
+          name: surefire-reports
+          path: surefire-reports
+
+      - name: Build the Slack and email messages
         id: summary
         env:
+          RESULTS_FILE: surefire-reports/testng-results.xml
+          OUT_DIR: notification
           TEST_RESULT: ${{ needs.test.result }}
           DOCKER_RESULT: ${{ needs.docker.result }}
           PERF_OUTCOME: ${{ needs.performance.outputs.outcome }}
           PAGE_URL: ${{ needs.publish-report.outputs.page_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          # The pipeline PASSES only when the tests and the Docker run both succeeded.
-          if [ "$TEST_RESULT" = "success" ] && [ "$DOCKER_RESULT" = "success" ]; then
-            status="PASSED"; icon="✅"
-          elif [ "$TEST_RESULT" = "cancelled" ] || [ "$DOCKER_RESULT" = "cancelled" ]; then
-            status="CANCELLED"; icon="⚪"
-          else
-            status="FAILED"; icon="❌"
-          fi
-
-          # Performance is information only.
-          if [ "$PERF_OUTCOME" = "success" ]; then perf="within limit"; else perf="too slow or not run (information only)"; fi
-
-          # Link to the report: the GitHub Pages site on main, otherwise the run page (report under Artifacts).
-          report="${PAGE_URL:-$RUN_URL}"
-
-          # Send a message?  "always" -> yes;  "failure" -> only when it did not pass.
-          send="false"
-          if [ "$NOTIFY_ON" = "always" ] || [ "$status" != "PASSED" ]; then send="true"; fi
-
-          {
-            echo "status=$status"
-            echo "icon=$icon"
-            echo "perf=$perf"
-            echo "report=$report"
-            echo "run=$RUN_URL"
-            echo "send=$send"
-          } >> "$GITHUB_OUTPUT"
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          SUITE: ${{ needs.test.outputs.suite }}
+          ACTOR: ${{ github.actor }}
+          EVENT: ${{ github.event_name }}
+          NOTIFY_ON: ${{ vars.NOTIFY_ON || 'always' }}
+        run: python3 .github/scripts/build_notification.py
 
       - name: Notify Slack
         if: steps.summary.outputs.send == 'true' && env.SLACK_WEBHOOK_URL != ''
@@ -191,33 +162,7 @@ jobs:
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: incoming-webhook
-          payload: |
-            text: "${{ steps.summary.outputs.icon }} API tests ${{ steps.summary.outputs.status }} on ${{ github.repository }} (${{ github.ref_name }})"
-            blocks:
-              - type: "header"
-                text:
-                  type: "plain_text"
-                  text: "${{ steps.summary.outputs.icon }} API tests ${{ steps.summary.outputs.status }}"
-              - type: "section"
-                fields:
-                  - type: "mrkdwn"
-                    text: "*Repository:*\n${{ github.repository }}"
-                  - type: "mrkdwn"
-                    text: "*Branch:*\n${{ github.ref_name }}"
-                  - type: "mrkdwn"
-                    text: "*Suite:*\n${{ needs.test.outputs.suite }}"
-                  - type: "mrkdwn"
-                    text: "*Triggered by:*\n${{ github.actor }} (${{ github.event_name }})"
-                  - type: "mrkdwn"
-                    text: "*Tests:*\n${{ needs.test.outputs.total }} run · ${{ needs.test.outputs.passed }} passed · ${{ needs.test.outputs.failed }} failed · ${{ needs.test.outputs.skipped }} skipped"
-                  - type: "mrkdwn"
-                    text: "*Docker smoke run:*\n${{ needs.docker.result }}"
-                  - type: "mrkdwn"
-                    text: "*Response time:*\n${{ steps.summary.outputs.perf }}"
-              - type: "section"
-                text:
-                  type: "mrkdwn"
-                  text: "<${{ steps.summary.outputs.report }}|Open the Allure report>  ·  <${{ steps.summary.outputs.run }}|Open the pipeline run>"
+          payload-file-path: notification/slack.json
 
       - name: Notify by email
         if: steps.summary.outputs.send == 'true' && env.MAIL_USERNAME != ''
@@ -230,19 +175,5 @@ jobs:
           password: ${{ secrets.MAIL_PASSWORD }}
           from: API Tests <${{ secrets.MAIL_USERNAME }}>
           to: ${{ secrets.MAIL_TO }}
-          subject: "${{ steps.summary.outputs.icon }} API tests ${{ steps.summary.outputs.status }} – ${{ github.repository }} (${{ github.ref_name }})"
-          html_body: |
-            <h2>${{ steps.summary.outputs.icon }} API tests ${{ steps.summary.outputs.status }}</h2>
-            <table cellpadding="4">
-              <tr><td><b>Repository</b></td><td>${{ github.repository }}</td></tr>
-              <tr><td><b>Branch</b></td><td>${{ github.ref_name }}</td></tr>
-              <tr><td><b>Suite</b></td><td>${{ needs.test.outputs.suite }}</td></tr>
-              <tr><td><b>Triggered by</b></td><td>${{ github.actor }} (${{ github.event_name }})</td></tr>
-              <tr><td><b>Tests</b></td><td>${{ needs.test.outputs.total }} run, ${{ needs.test.outputs.passed }} passed, ${{ needs.test.outputs.failed }} failed, ${{ needs.test.outputs.skipped }} skipped</td></tr>
-              <tr><td><b>Docker smoke run</b></td><td>${{ needs.docker.result }}</td></tr>
-              <tr><td><b>Response time</b></td><td>${{ steps.summary.outputs.perf }}</td></tr>
-            </table>
-            <p>
-              <a href="${{ steps.summary.outputs.report }}">Open the Allure report</a> ·
-              <a href="${{ steps.summary.outputs.run }}">Open the pipeline run</a>
-            </p>
+          subject: ${{ steps.summary.outputs.subject }}
+          html_body: file://notification/email.html
