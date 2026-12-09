@@ -1,0 +1,13 @@
+# Build output (Maven creates this; never commit it)
+target/
+
+# Allure output if generated outside target
+allure-results/
+allure-report/
+
+# Editor / OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
