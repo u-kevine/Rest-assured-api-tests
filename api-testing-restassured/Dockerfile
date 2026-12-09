@@ -5,7 +5,10 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn -B dependency:go-offline
 
-COPY testng.xml .
+COPY testng*.xml ./
 COPY src ./src
 
-CMD ["mvn", "-B", "test"]
+ENV SUITE=testng.xml
+ENV BASE_URL=""
+
+CMD mvn -B test -Dsuite=${SUITE}
