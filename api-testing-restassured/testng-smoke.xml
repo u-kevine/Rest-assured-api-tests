@@ -1,0 +1,17 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="JSONPlaceholder API - Smoke" parallel="classes" thread-count="4" verbose="1">
+
+    <groups>
+        <run>
+            <include name="smoke"/>
+        </run>
+    </groups>
+
+    <test name="Smoke">
+        <packages>
+            <package name="com.apitests.tests.*"/>
+        </packages>
+    </test>
+
+</suite>

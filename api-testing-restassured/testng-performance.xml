@@ -1,0 +1,17 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="JSONPlaceholder API - Performance" verbose="1">
+
+    <groups>
+        <run>
+            <include name="performance"/>
+        </run>
+    </groups>
+
+    <test name="Response time">
+        <classes>
+            <class name="com.apitests.tests.performance.ResponseTimeTest"/>
+        </classes>
+    </test>
+
+</suite>

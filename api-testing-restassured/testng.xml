@@ -1,31 +1,32 @@
 <!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
-<!--
-    testng.xml tells TestNG WHICH test classes to run and in what order.
-    "mvn test" reads this file (see maven-surefire-plugin in pom.xml).
--->
-<suite name="JSONPlaceholder API Suite" verbose="1">
 
-    <test name="GET requests">
+<suite name="JSONPlaceholder API - Regression" parallel="classes" thread-count="4" verbose="1">
+
+    <groups>
+        <run>
+            <include name="regression"/>
+        </run>
+    </groups>
+
+    <test name="Posts">
         <classes>
-            <class name="com.apitests.tests.GetPostsTest"/>
+            <class name="com.apitests.tests.posts.GetPostsTest"/>
+            <class name="com.apitests.tests.posts.CreatePostTest"/>
+            <class name="com.apitests.tests.posts.UpdatePostTest"/>
+            <class name="com.apitests.tests.posts.PatchPostTest"/>
+            <class name="com.apitests.tests.posts.DeletePostTest"/>
         </classes>
     </test>
 
-    <test name="POST requests">
+    <test name="Users">
         <classes>
-            <class name="com.apitests.tests.CreatePostTest"/>
+            <class name="com.apitests.tests.users.UsersTest"/>
         </classes>
     </test>
 
-    <test name="PUT requests">
+    <test name="Comments">
         <classes>
-            <class name="com.apitests.tests.UpdatePostTest"/>
-        </classes>
-    </test>
-
-    <test name="DELETE requests">
-        <classes>
-            <class name="com.apitests.tests.DeletePostTest"/>
+            <class name="com.apitests.tests.comments.CommentsTest"/>
         </classes>
     </test>
 
