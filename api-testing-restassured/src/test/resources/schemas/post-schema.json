@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Post",
+  "description": "The expected shape of ONE post returned by the API",
+  "type": "object",
+  "properties": {
+    "userId": { "type": "integer" },
+    "id":     { "type": "integer" },
+    "title":  { "type": "string" },
+    "body":   { "type": "string" }
+  },
+  "required": ["userId", "id", "title", "body"],
+  "additionalProperties": false
+}
