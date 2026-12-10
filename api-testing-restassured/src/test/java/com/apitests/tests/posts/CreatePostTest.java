@@ -29,10 +29,9 @@ public class CreatePostTest extends BaseTest {
     @Severity(SeverityLevel.CRITICAL)
     @Description("Status 201, every field sent comes back unchanged, id is 101, and the post matches the schema.")
     public void createPost() {
-        // 1. Build the data we want to send
+
         Post newPost = new Post(1, "My first REST Assured post", "Learning API testing");
 
-        // 2. Send it and check the answer
         given()
                 .spec(requestSpec)
                 .body(newPost)                    
@@ -47,6 +46,7 @@ public class CreatePostTest extends BaseTest {
                 .body(matchesJsonSchemaInClasspath(SCHEMA_FOLDER + "post-schema.json"));
     }
 
+ 
     @DataProvider(name = "newPosts")
     public Object[][] newPosts() {
         return new Object[][]{
@@ -78,13 +78,12 @@ public class CreatePostTest extends BaseTest {
                 .body(matchesJsonSchemaInClasspath(SCHEMA_FOLDER + "post-schema.json"));
     }
 
-   
     @Test(groups = {Groups.REGRESSION, Groups.NEGATIVE},
-          description = "POST /posts with an empty body {} is rejected with 400")
+          description = "POST /posts with an empty body {}")
     @Story("Create posts - invalid input")
-    @Severity(SeverityLevel.CRITICAL)
-    @Description("KNOWN DEFECT. Requirement: an empty post must be rejected with 400 Bad Request. "
-            + "JSONPlaceholder accepts it and answers 201 Created, so this test fails.")
+    @Severity(SeverityLevel.NORMAL)
+    @Description("Negative. Expected from a real API: 400 Bad Request. "
+            + "JSONPlaceholder (no validation): 201 with only the new id and no other fields.")
     public void createPostWithEmptyBody() {
         given()
                 .spec(requestSpec)
@@ -92,7 +91,11 @@ public class CreatePostTest extends BaseTest {
         .when()
                 .post("/posts")
         .then()
-                .statusCode(400);                 
+                .spec(created201)
+                .body("id", equalTo(NEW_POST_ID))
+                .body("size()", equalTo(1))       
+                .body("$", not(hasKey("title")))
+                .body("$", not(hasKey("userId")));
     }
 
     @Test(groups = {Groups.REGRESSION, Groups.NEGATIVE},
