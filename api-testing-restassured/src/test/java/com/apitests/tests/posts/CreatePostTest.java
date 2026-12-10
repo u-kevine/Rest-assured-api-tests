@@ -21,7 +21,6 @@ import static org.hamcrest.Matchers.*;
 @Feature("Posts")
 public class CreatePostTest extends BaseTest {
 
-
     private static final int NEW_POST_ID = 101;
 
     @Test(groups = {Groups.SMOKE, Groups.REGRESSION},
@@ -30,9 +29,10 @@ public class CreatePostTest extends BaseTest {
     @Severity(SeverityLevel.CRITICAL)
     @Description("Status 201, every field sent comes back unchanged, id is 101, and the post matches the schema.")
     public void createPost() {
-        
+        // 1. Build the data we want to send
         Post newPost = new Post(1, "My first REST Assured post", "Learning API testing");
 
+        // 2. Send it and check the answer
         given()
                 .spec(requestSpec)
                 .body(newPost)                    
@@ -78,12 +78,13 @@ public class CreatePostTest extends BaseTest {
                 .body(matchesJsonSchemaInClasspath(SCHEMA_FOLDER + "post-schema.json"));
     }
 
+   
     @Test(groups = {Groups.REGRESSION, Groups.NEGATIVE},
-          description = "POST /posts with an empty body {}")
+          description = "POST /posts with an empty body {} is rejected with 400")
     @Story("Create posts - invalid input")
-    @Severity(SeverityLevel.NORMAL)
-    @Description("Negative. Expected from a real API: 400 Bad Request. "
-            + "JSONPlaceholder (no validation): 201 with only the new id and no other fields.")
+    @Severity(SeverityLevel.CRITICAL)
+    @Description("KNOWN DEFECT. Requirement: an empty post must be rejected with 400 Bad Request. "
+            + "JSONPlaceholder accepts it and answers 201 Created, so this test fails.")
     public void createPostWithEmptyBody() {
         given()
                 .spec(requestSpec)
@@ -91,11 +92,7 @@ public class CreatePostTest extends BaseTest {
         .when()
                 .post("/posts")
         .then()
-                .spec(created201)
-                .body("id", equalTo(NEW_POST_ID))
-                .body("size()", equalTo(1))       
-                .body("$", not(hasKey("title")))
-                .body("$", not(hasKey("userId")));
+                .statusCode(400);                 
     }
 
     @Test(groups = {Groups.REGRESSION, Groups.NEGATIVE},
